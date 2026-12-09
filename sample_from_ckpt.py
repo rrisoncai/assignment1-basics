@@ -1,4 +1,5 @@
 import argparse
+from pathlib import Path
 
 import torch
 
@@ -8,17 +9,19 @@ from cs336_basics.util_funcs import decode
 
 
 def parse_args():
+    project_dir = Path(__file__).resolve().parent
+    tokenizer_dir = project_dir.parent / "data" / "bpe_artifacts_TinyStoriesV2-GPT4-train"
     p = argparse.ArgumentParser()
-    p.add_argument("--ckpt_path", type=str, default="ckpts/latest.pt")
+    p.add_argument("--ckpt_path", type=str, default=str(project_dir / "ckpts" / "latest.pt"))
     p.add_argument(
         "--vocab_path",
         type=str,
-        default="/home/xiaodong/ws/cs336/data/bpe_artifacts_TinyStoriesV2-GPT4-train/vocab.hex.json",
+        default=str(tokenizer_dir / "vocab.hex.json"),
     )
     p.add_argument(
         "--merges_path",
         type=str,
-        default="/home/xiaodong/ws/cs336/data/bpe_artifacts_TinyStoriesV2-GPT4-train/merges.hex.json",
+        default=str(tokenizer_dir / "merges.hex.json"),
     )
     p.add_argument("--prompt", type=str, required=True)
     p.add_argument("--max_new_tokens", type=int, default=128)
@@ -31,14 +34,14 @@ def parse_args():
         help="Optional stop token. If omitted or missing from vocab, generation uses max_new_tokens only.",
     )
 
-    # If omitted, these are inferred from the checkpoint where possible.
+    # Shapes are inferred; context length and heads default to the TinyStories run.
     p.add_argument("--vocab_size", type=int, default=None)
-    p.add_argument("--context_length", type=int, default=None)
+    p.add_argument("--context_length", type=int, default=256, help="TinyStories default: 256; override for other runs.")
     p.add_argument("--d_model", type=int, default=None)
     p.add_argument("--d_ff", type=int, default=None)
     p.add_argument("--theta", type=int, default=10000)
     p.add_argument("--num_layers", "--num_layer", dest="num_layers", type=int, default=None)
-    p.add_argument("--num_heads", type=int, default=None)
+    p.add_argument("--num_heads", type=int, default=16, help="TinyStories default: 16; override for other runs.")
     return p.parse_args()
 
 
@@ -111,7 +114,7 @@ def main():
         num_heads=num_heads,
         d_ff=d_ff,
         theta=args.theta,
-        weight_tying=True,
+        weight_tying=False,  # Preserve separate embedding/output weights in older checkpoints.
     ).to(device)
     model.load_state_dict(ckpt["model"])
     model.eval()
